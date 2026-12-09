@@ -13,6 +13,9 @@ import { REDIS, type Redis } from '../redis/redis.client';
 
 export const RATE_LIMIT_KEY = 'rateLimit';
 
+// The rate-limit decorator consumes this guard.
+// Keeps a tally on specific requests
+
 export type RateLimitRule = {
   // Part of the Redis key, rl:<name>:<id>, so it must be unique per rule.
   name: string;
@@ -62,16 +65,20 @@ export class RateLimitGuard implements CanActivate {
         // window on its first request (NX: only if there's no TTL yet), and
         // read how much of the window is left.
         [count, , ttl] = await this.redis
-          .multi()
-          .incr(key)
-          .expire(key, rule.windowSeconds, 'NX')
-          .ttl(key)
-          .execTyped(); // typed per command: [number, number, number]
+          .multi() // Define a multi-line query
+          .incr(key) // Increment the keys value
+          .expire(key, rule.windowSeconds, 'NX') // Sets the expiry for the key as windowSeconds
+          .ttl(key) // returns the Time-to-Live of the key
+          .execTyped(); // typed per command: [number, number, number] (Executes multi query)
       } catch (err) {
         // Redis went away mid-request. Same decision: fail open.
         this.logger.warn(`${rule.name} skipped: ${String(err)}`);
         continue;
       }
+
+      // As long as key is still alove meaning ttl > 0
+      // Check if the current keys count is greater than the defined rule.limit
+      // If limit is reached throw an error, user can only retry after ttl is crossed
 
       if (count > rule.limit) {
         http.getResponse<Response>().setHeader('Retry-After', ttl);

@@ -58,4 +58,20 @@ describe('Users (e2e)', () => {
     // expire: he has to log in again and get one that says ADMIN.
     await t.http().get('/api/habits').set(bearer(bob.accessToken)).expect(401);
   });
+
+  it('sign-up stores a time zone, UTC by default, and refuses unknown ones', async () => {
+    const signUp = (email: string, timezone?: string) =>
+      t.http().post('/api/users').send({ email, password: PASSWORD, timezone });
+
+    let res = await signUp('alice@test.com').expect(201);
+    expect(res.body.timezone).toBe('UTC');
+
+    res = await signUp('bob@test.com', 'Asia/Kuala_Lumpur').expect(201);
+    expect(res.body.timezone).toBe('Asia/Kuala_Lumpur');
+
+    res = await signUp('mallory@test.com', 'Mars/Olympus').expect(400);
+    expect(res.body.message).toContain(
+      'timezone must be a valid IANA time-zone',
+    );
+  });
 });

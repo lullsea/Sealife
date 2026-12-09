@@ -9,6 +9,7 @@ import { APP_FILTER } from '@nestjs/core';
 import { QueryFailedExceptionsFilter } from './QueryFailedExceptions.filter';
 import { RedisModule } from './redis/redis.module';
 import { validate, type Env } from './config/env.validation';
+import { KafkaModule } from './kafka/kafka.module';
 
 // Root module. Nest only knows about modules reachable from here.
 @Module({
@@ -26,6 +27,7 @@ import { validate, type Env } from './config/env.validation';
       }),
     }),
     RedisModule,
+    KafkaModule,
     HabitsModule,
     UsersModule,
     AuthModule,

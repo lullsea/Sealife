@@ -1,4 +1,4 @@
-import { plainToInstance, Type } from 'class-transformer';
+import { plainToInstance, Type, Transform } from 'class-transformer';
 import {
   IsInt,
   IsString,
@@ -6,6 +6,8 @@ import {
   Max,
   Min,
   MinLength,
+  Matches,
+  IsBoolean,
   validateSync,
 } from 'class-validator';
 
@@ -41,6 +43,25 @@ export class Env {
     require_tld: false,
   })
   REDIS_URL: string;
+
+  // One or more host:port pairs, comma-separated: "localhost:9092".
+  // The client only needs one to start; it learns the rest from the cluster.
+  @Matches(/^[^\s,:]+:\d+(,[^\s,:]+:\d+)*$/, {
+    message: 'KAFKA_BROKERS must look like host:port[,host:port...]',
+  })
+  KAFKA_BROKERS: string;
+
+  // Shows up in broker logs and in kafka-consumer-groups output.
+  @IsString()
+  KAFKA_CLIENT_ID: string = 'sealife-api';
+
+  // false: this instance publishes events but runs no consumers (kafka.md §6.2).
+  // "true"/"false" become booleans; anything else stays a string and fails.
+  @Transform(({ value }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  KAFKA_CONSUMERS: boolean = true;
 }
 
 // ConfigModule calls this with .env merged with process.env. Throwing here

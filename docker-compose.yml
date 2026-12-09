@@ -18,6 +18,39 @@ services:
       - "${POSTGRES_PORT:-5432}:5432" # host:container
     volumes:
       - pgdata:/var/lib/postgresql/data # where Postgres keeps its files
+  kafka:
+    image: apache/kafka:4.2.2 # pin it, like postgres and redis
+    container_name: sealife-kafka
+    restart: unless-stopped
+    ports:
+      # The same port inside and outside: the broker tells clients "reach me at
+      # localhost:<port>", and that has to work from your Mac and from inside the
+      # container (the kafka-* tools run there).
+      - "${KAFKA_PORT:-9092}:${KAFKA_PORT:-9092}"
+    environment:
+      # KRaft mode: this one process is both the broker and the controller that
+      # manages the cluster's metadata. No ZooKeeper (Kafka 4 removed it).
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LISTENERS: PLAINTEXT://:${KAFKA_PORT:-9092},CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:${KAFKA_PORT:-9092}
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      # Kafka's own internal topics default to 3 copies. There's 1 broker.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
+      # A typo in a topic name is an error, not a new topic (§2.4).
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      # Don't wait 3 s for more members before the first rebalance. Fine locally.
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    volumes:
+      - kafkadata:/var/lib/kafka/data # topics and offsets survive restarts
 
 volumes:
   pgdata: # a named volume, managed by Docker
+  kafkadata:
